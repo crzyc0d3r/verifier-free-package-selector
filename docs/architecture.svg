@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="560" viewBox="0 0 960 560" role="img" aria-labelledby="arch-title arch-desc">
+  <title id="arch-title">Verifier-Free Package Selector Propose and Dispose Architecture</title>
+  <desc id="arch-desc">Flow diagram showing SHA-256 protocol preregistration, pre-run attainability check, multi-vendor calibrated jury proposal with leak and cost guards, and three-part deterministic acceptance V(Delta), M(Delta), and veto-only R(Delta).</desc>
+  <style>
+    .bg { fill: #f8fafc; }
+    .panel-propose { fill: #eff6ff; stroke: #3b82f6; stroke-width: 1.5; stroke-dasharray: 6 4; }
+    .panel-dispose { fill: #f0fdf4; stroke: #16a34a; stroke-width: 1.5; stroke-dasharray: 6 4; }
+    .node { fill: #ffffff; stroke: #334155; stroke-width: 1.6; }
+    .node-accent { fill: #eef2ff; stroke: #4f46e5; stroke-width: 1.8; }
+    .node-accept { fill: #dcfce7; stroke: #15803d; stroke-width: 1.8; }
+    .node-halt { fill: #fef2f2; stroke: #dc2626; stroke-width: 1.6; }
+    .heading { font-family: system-ui, -apple-system, Segoe UI, sans-serif; font-size: 13px; font-weight: 700; fill: #0f172a; }
+    .sub { font-family: system-ui, -apple-system, Segoe UI, sans-serif; font-size: 11px; fill: #475569; }
+    .zone-label { font-family: system-ui, -apple-system, Segoe UI, sans-serif; font-size: 12px; font-weight: 700; fill: #1e3a8a; }
+    .zone-label-dispose { font-family: system-ui, -apple-system, Segoe UI, sans-serif; font-size: 12px; font-weight: 700; fill: #14532d; }
+    .edge { stroke: #475569; stroke-width: 1.8; fill: none; marker-end: url(#arrow); }
+    .edge-halt { stroke: #dc2626; stroke-width: 1.6; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrow-halt); }
+    .arrow-head { fill: #475569; }
+    .arrow-head-halt { fill: #dc2626; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0f172a; }
+      .panel-propose { fill: #172554; stroke: #60a5fa; }
+      .panel-dispose { fill: #052e16; stroke: #4ade80; }
+      .node { fill: #1e293b; stroke: #94a3b8; }
+      .node-accent { fill: #312e81; stroke: #818cf8; }
+      .node-accept { fill: #14532d; stroke: #4ade80; }
+      .node-halt { fill: #450a0a; stroke: #f87171; }
+      .heading { fill: #f8fafc; }
+      .sub { fill: #cbd5e1; }
+      .zone-label { fill: #93c5fd; }
+      .zone-label-dispose { fill: #86efac; }
+      .edge { stroke: #cbd5e1; }
+      .edge-halt { stroke: #f87171; }
+      .arrow-head { fill: #cbd5e1; }
+      .arrow-head-halt { fill: #f87171; }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" class="arrow-head"/>
+    </marker>
+    <marker id="arrow-halt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" class="arrow-head-halt"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="560" rx="10" class="bg"/>
+
+  <!-- Pre-Run Protocol Row -->
+  <rect x="30" y="24" width="270" height="64" rx="8" class="node"/>
+  <text x="165" y="49" text-anchor="middle" class="heading">SHA-256 Preregistration Ledger</text>
+  <text x="165" y="69" text-anchor="middle" class="sub">Pin protocol, alpha, B=2000, controls C</text>
+
+  <rect x="345" y="24" width="290" height="64" rx="8" class="node-accent"/>
+  <text x="490" y="49" text-anchor="middle" class="heading">Pre-Run Attainability Invariant</text>
+  <text x="490" y="69" text-anchor="middle" class="sub">Verify p_min = 2^(-m_max) &lt; alpha</text>
+
+  <rect x="685" y="24" width="245" height="64" rx="8" class="node-halt"/>
+  <text x="807" y="49" text-anchor="middle" class="heading">Underpowered Halt</text>
+  <text x="807" y="69" text-anchor="middle" class="sub">Stop before any paid evaluation</text>
+
+  <line x1="300" y1="56" x2="345" y2="56" class="edge"/>
+  <line x1="635" y1="56" x2="685" y2="56" class="edge-halt"/>
+
+  <!-- Propose Zone -->
+  <rect x="30" y="114" width="900" height="132" rx="10" class="panel-propose"/>
+  <text x="48" y="132" class="zone-label">PROPOSE PHASE — Guarded Diagnostic Jury &amp; Patch Synthesis</text>
+
+  <rect x="48" y="158" width="265" height="72" rx="8" class="node"/>
+  <text x="180" y="184" text-anchor="middle" class="heading">Redactor &amp; Reservation CostGuard</text>
+  <text x="180" y="204" text-anchor="middle" class="sub">Strip verdicts/graders; reserve worst-case</text>
+
+  <rect x="348" y="158" width="275" height="72" rx="8" class="node"/>
+  <text x="485" y="184" text-anchor="middle" class="heading">Calibrated Multi-Vendor Jury</text>
+  <text x="485" y="204" text-anchor="middle" class="sub">5 rubric dims, Wilson 95% floors, quorum &gt;=2</text>
+
+  <rect x="658" y="158" width="254" height="72" rx="8" class="node"/>
+  <text x="785" y="184" text-anchor="middle" class="heading">Candidate Delta &amp; LeakGuard</text>
+  <text x="785" y="204" text-anchor="middle" class="sub">Apply theta_k + Delta; NFKC leak scan</text>
+
+  <path d="M 490 88 L 490 145 L 180 145 L 180 158" class="edge"/>
+  <line x1="313" y1="194" x2="348" y2="194" class="edge"/>
+  <line x1="623" y1="194" x2="658" y2="194" class="edge"/>
+
+  <!-- Dispose Zone -->
+  <rect x="30" y="268" width="900" height="268" rx="10" class="panel-dispose"/>
+  <text x="48" y="286" class="zone-label-dispose">DISPOSE PHASE — Statistical Acceptance &amp; Veto-Only Review</text>
+
+  <rect x="48" y="314" width="265" height="82" rx="8" class="node"/>
+  <text x="180" y="340" text-anchor="middle" class="heading">V(Delta): Fail-to-Pass &amp; CI</text>
+  <text x="180" y="360" text-anchor="middle" class="sub">!T(theta_k) &amp; T(theta_k+Delta) &amp; CI</text>
+  <text x="180" y="378" text-anchor="middle" class="sub">Check errors score strictly 0.0</text>
+
+  <rect x="345" y="314" width="280" height="82" rx="8" class="node-accent"/>
+  <text x="485" y="340" text-anchor="middle" class="heading">M(Delta): Dual Gate &amp; Controls C</text>
+  <text x="485" y="360" text-anchor="middle" class="sub">B=2000 5th-pct LB &gt; 0 &amp; sign-flip p &lt; alpha</text>
+  <text x="485" y="378" text-anchor="middle" class="sub">C != empty &amp; all controls HELD</text>
+
+  <rect x="658" y="314" width="254" height="82" rx="8" class="node"/>
+  <text x="785" y="340" text-anchor="middle" class="heading">R(Delta): Veto-Only Review</text>
+  <text x="785" y="360" text-anchor="middle" class="sub">Majority approval &amp; 0 high blockers</text>
+  <text x="785" y="378" text-anchor="middle" class="sub">Cannot override failing V or M</text>
+
+  <path d="M 785 230 L 785 300 L 180 300 L 180 314" class="edge"/>
+  <path d="M 785 300 L 485 300 L 485 314" class="edge"/>
+  <line x1="785" y1="230" x2="785" y2="314" class="edge"/>
+
+  <!-- Final Decision Row -->
+  <rect x="325" y="432" width="320" height="80" rx="8" class="node-accent"/>
+  <text x="485" y="462" text-anchor="middle" class="heading">Split Acceptance Gate</text>
+  <text x="485" y="484" text-anchor="middle" class="sub">Accept iff V(Delta) &amp; M(Delta) &amp; R(Delta)</text>
+
+  <rect x="688" y="438" width="224" height="68" rx="8" class="node-accept"/>
+  <text x="800" y="466" text-anchor="middle" class="heading">Select theta_k + Delta</text>
+  <text x="800" y="486" text-anchor="middle" class="sub">Advance package state</text>
+
+  <rect x="48" y="438" width="234" height="68" rx="8" class="node-halt"/>
+  <text x="165" y="466" text-anchor="middle" class="heading">Retain Incumbent theta_k</text>
+  <text x="165" y="486" text-anchor="middle" class="sub">Fail-closed rejection</text>
+
+  <path d="M 180 396 L 180 414 L 420 414 L 420 432" class="edge"/>
+  <line x1="485" y1="396" x2="485" y2="432" class="edge"/>
+  <path d="M 785 396 L 785 414 L 550 414 L 550 432" class="edge"/>
+  <line x1="645" y1="472" x2="688" y2="472" class="edge"/>
+  <line x1="325" y1="472" x2="282" y2="472" class="edge-halt"/>
+</svg>
