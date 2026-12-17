@@ -8,7 +8,6 @@ from fractions import Fraction
 import math
 import random
 import statistics
-from types import MappingProxyType
 from typing import Any, Mapping, Sequence
 
 from .models import AgentPackage, EvaluationCase, TaskSuite
@@ -43,12 +42,13 @@ def linear_quantile(sorted_values: Sequence[float], q: float) -> float:
     """Compute Type-7 linear-interpolated quantile over an ascending sequence."""
     if not sorted_values:
         raise ValueError("Cannot compute quantile of empty sequence")
-    if not (0.0 <= q <= 1.0):
+    q_f = _validate_finite_float(q, "q")
+    if not (0.0 <= q_f <= 1.0):
         raise ValueError(f"Quantile q must be in [0.0, 1.0], got {q}")
     n = len(sorted_values)
     if n == 1:
         return sorted_values[0]
-    pos = q * (n - 1)
+    pos = q_f * (n - 1)
     lo = int(math.floor(pos))
     hi = int(math.ceil(pos))
     frac = pos - lo
@@ -204,7 +204,15 @@ def check_attainability(
     if m_max is None and design is None:
         raise ValueError("Provide either m_max or design to check_attainability")
 
-    resolved_m_max = design.m_max if m_max is None else _validate_int_at_least(m_max, 0, "m_max")
+    if m_max is not None:
+        resolved_m_max = _validate_int_at_least(m_max, 0, "m_max")
+        if design is not None and resolved_m_max != design.m_max:
+            raise ValueError(
+                f"Conflicting m_max ({resolved_m_max}) and design.m_max ({design.m_max})"
+            )
+    else:
+        assert design is not None
+        resolved_m_max = design.m_max
     p_min = 1.0 if resolved_m_max == 0 else (2.0 ** (-resolved_m_max))
 
     req_m = max(1, int(math.ceil(-math.log2(alpha_f))))
@@ -435,6 +443,8 @@ def paired_sign_flip_permutation_test(
         raise ValueError(f"alpha must satisfy 0 < alpha < 1, got {alpha!r}")
     _validate_int_at_least(exact_max_m, 1, "exact_max_m")
     _validate_int_at_least(mc_permutations, 100, "mc_permutations")
+    if not isinstance(cluster_aware, bool):
+        raise TypeError("cluster_aware must be a bool")
     if isinstance(seed, bool) or not isinstance(seed, int):
         raise TypeError("seed must be an int")
 
@@ -633,15 +643,25 @@ def pair_control_observations(
     pass_threshold: float = 0.6,
 ) -> tuple[NegativeControlObservation, ...]:
     """Build paired control observations from arm dictionaries, preserving missing-arm controls."""
+    if isinstance(expected_control_ids, (str, bytes)):
+        raise TypeError("expected_control_ids must be a sequence of control ID strings")
+    if not isinstance(incumbent_map, Mapping) or not isinstance(candidate_map, Mapping):
+        raise TypeError("incumbent_map and candidate_map must be mappings")
+    if kind_by_id is not None and not isinstance(kind_by_id, Mapping):
+        raise TypeError("kind_by_id must be a mapping or None")
     obs_list: list[NegativeControlObservation] = []
     seen: set[str] = set()
     for cid in expected_control_ids:
+        if not isinstance(cid, str) or not cid.strip():
+            raise ValueError(f"control_id must be a non-empty string, got {cid!r}")
         if cid in seen:
             raise ValueError(f"Duplicate control_id {cid!r}")
         seen.add(cid)
         kind = (kind_by_id or {}).get(cid, "scored")
         inc_raw = incumbent_map.get(cid)
         cand_raw = candidate_map.get(cid)
+        if isinstance(inc_raw, (str, bytes)) or isinstance(cand_raw, (str, bytes)):
+            raise TypeError(f"Control runs for {cid!r} must be numeric sequences, not str/bytes")
         obs_list.append(
             NegativeControlObservation(
                 control_id=cid,
@@ -782,7 +802,11 @@ def evaluate_negative_controls(
     config: DisposeGateConfig | None = None,
 ) -> NegativeControlSuiteEvaluation:
     """Evaluate negative control set C; empty C fails closed."""
+    if config is not None and not isinstance(config, DisposeGateConfig):
+        raise TypeError("config must be a DisposeGateConfig or None")
     cfg = config or DisposeGateConfig()
+    if isinstance(controls, (str, bytes)):
+        raise TypeError("controls must be a sequence of NegativeControlObservation instances")
     ctrl_tuple = tuple(controls)
     if not ctrl_tuple:
         return NegativeControlSuiteEvaluation(
@@ -844,6 +868,8 @@ def evaluate_dispose_gate_from_observations(
     config: DisposeGateConfig | None = None,
 ) -> DisposeGateResult:
     """Run pre-run attainability, dual statistical gate (bootstrap + sign-flip), and negative controls."""
+    if config is not None and not isinstance(config, DisposeGateConfig):
+        raise TypeError("config must be a DisposeGateConfig or None")
     cfg = config or DisposeGateConfig()
     obs_tuple = _validate_unique_observations(paired_observations)
 
@@ -953,9 +979,14 @@ def collect_control_observations(
     """Evaluate incumbent and candidate over negative control cases."""
     if not isinstance(incumbent, AgentPackage) or not isinstance(candidate, AgentPackage):
         raise TypeError("incumbent and candidate must be AgentPackage instances")
+    if isinstance(control_cases, (str, bytes)):
+        raise TypeError("control_cases must be a TaskSuite or sequence of EvaluationCase instances")
     cases = control_cases.cases if isinstance(control_cases, TaskSuite) else tuple(control_cases)
     if not cases:
         return ()
+    for case in cases:
+        if not isinstance(case, EvaluationCase):
+            raise TypeError("control_cases must contain EvaluationCase instances")
     observations: list[NegativeControlObservation] = []
     for case in cases:
         inc_eval = case.evaluate(incumbent)
@@ -985,6 +1016,10 @@ def evaluate_dispose_gate(
         raise TypeError("incumbent and candidate must be AgentPackage instances")
     if not isinstance(eval_suite, TaskSuite):
         raise TypeError("eval_suite must be a TaskSuite")
+    if config is not None and not isinstance(config, DisposeGateConfig):
+        raise TypeError("config must be a DisposeGateConfig or None")
+    if isinstance(control_cases, (str, bytes)):
+        raise TypeError("control_cases must be a TaskSuite or sequence of EvaluationCase instances")
     cfg = config or DisposeGateConfig()
     design = EvaluationDesign.from_cases(
         eval_suite.cases, cluster_aware_permutation=cfg.cluster_aware_permutation
@@ -997,6 +1032,9 @@ def evaluate_dispose_gate(
     raw_ctrl_cases = (
         control_cases.cases if isinstance(control_cases, TaskSuite) else tuple(control_cases)
     )
+    for case in raw_ctrl_cases:
+        if not isinstance(case, EvaluationCase):
+            raise TypeError("control_cases must contain EvaluationCase instances")
     if not attain.attainable:
         empty_ctrl = NegativeControlSuiteEvaluation(
             all_held=False,

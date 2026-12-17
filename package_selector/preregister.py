@@ -67,8 +67,12 @@ def sha256_hex(payload: Any) -> str:
 
 
 def _validate_unique_id_tuple(values: Sequence[str], field_name: str) -> tuple[str, ...]:
-    if isinstance(values, (str, bytes)):
-        raise TypeError(f"{field_name} must be a sequence of ID strings, not {type(values).__name__}")
+    if isinstance(values, (str, bytes, bytearray, set, frozenset)) or not isinstance(
+        values, Sequence
+    ):
+        raise TypeError(
+            f"{field_name} must be an ordered sequence of ID strings, not {type(values).__name__}"
+        )
     result: list[str] = []
     seen: set[str] = set()
     for item in values:
@@ -378,8 +382,16 @@ class PreregistrationLedger:
             prev_dt = _parse_iso8601_utc(self._launched_at_utc, "launched_at_utc")
         except ValueError:
             return False
+        expected_genesis = sha256_hex(
+            {
+                "genesis_protocol_sha256": self._initial_sha256,
+                "launched_at_utc": self._launched_at_utc,
+            }
+        )
+        if self._genesis_entry_sha256 != expected_genesis:
+            return False
         expected_prev_proto = self._initial_sha256
-        expected_prev_entry = self._genesis_entry_sha256
+        expected_prev_entry = expected_genesis
         for idx, item in enumerate(self._amendments, start=1):
             if item.sequence_index != idx:
                 return False
@@ -490,6 +502,14 @@ def verify_fail_to_pass(
         raise TypeError("incumbent and candidate must be AgentPackage instances")
     if not isinstance(fail_first_suite, TaskSuite):
         raise TypeError("fail_first_suite must be a TaskSuite")
+    if not isinstance(require_every_case_fail_on_incumbent, bool):
+        raise TypeError("require_every_case_fail_on_incumbent must be a bool")
+    if isinstance(ci_checks, (str, bytes)):
+        raise TypeError("ci_checks must be a sequence of PackageCheck instances")
+    effective_ci = tuple(ci_checks)
+    for chk in effective_ci:
+        if not isinstance(chk, PackageCheck):
+            raise TypeError("ci_checks must contain PackageCheck instances")
 
     inc_res = fail_first_suite.evaluate(incumbent)
     cand_res = fail_first_suite.evaluate(candidate)
@@ -501,7 +521,6 @@ def verify_fail_to_pass(
 
     candidate_passed = cand_res.passed
 
-    effective_ci = tuple(ci_checks)
     if effective_ci:
         ci_outcomes = tuple(chk.evaluate(candidate, 0) for chk in effective_ci)
         ci_passed = all(out.passed and out.error is None for out in ci_outcomes)

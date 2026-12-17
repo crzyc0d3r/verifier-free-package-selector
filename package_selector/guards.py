@@ -117,10 +117,13 @@ class ProtectedLeakCatalog:
             raw = getattr(self, attr)
             if isinstance(raw, (str, bytes)) or not isinstance(raw, Iterable):
                 raise TypeError(f"{attr} must be an iterable of strings")
-            cleaned = frozenset(
-                s.strip() for s in raw if isinstance(s, str) and s.strip()
-            )
-            object.__setattr__(self, attr, cleaned)
+            cleaned_items: set[str] = set()
+            for s in raw:
+                if not isinstance(s, str):
+                    raise TypeError(f"{attr} entries must be strings, got {type(s).__name__}")
+                if s.strip():
+                    cleaned_items.add(s.strip())
+            object.__setattr__(self, attr, frozenset(cleaned_items))
 
     def iter_entries(self) -> tuple[tuple[str, str], ...]:
         entries: list[tuple[str, str]] = []
@@ -636,14 +639,15 @@ class CostGuard:
             remaining_open_total = self.open_reserved_amount
             remaining_open_op = self._open_operational_reserved_unlocked()
 
-            ticket_overrun = spend_f > (ticket.reserved_amount + 1e-12)
-            total_overrun = (total_committed + remaining_open_total) > (self._total_cap + 1e-12)
+            eps = 1e-12 * max(ticket.reserved_amount, self._total_cap, 1e-300)
+            ticket_overrun = spend_f > (ticket.reserved_amount + eps)
+            total_overrun = (total_committed + remaining_open_total) > (self._total_cap + eps)
             op_overrun = (
                 (not ticket.is_final_comparison)
                 and (not self._final_comparison_unlocked)
                 and (
                     (self._operational_committed_spend + remaining_open_op)
-                    > (self.operational_cap + 1e-12)
+                    > (self.operational_cap + eps)
                 )
             )
             overrun = ticket_overrun or total_overrun or op_overrun
@@ -655,10 +659,10 @@ class CostGuard:
                 )
                 self._locked_overrun = True
                 self._lock_reason = (
-                    f"overrun_on_{ticket_id}:actual={spend_f:.4f},"
-                    f"reserved={ticket.reserved_amount:.4f},"
-                    f"committed_total={total_committed:.4f},"
-                    f"effective_cap={effective_cap:.4f}"
+                    f"overrun_on_{ticket_id}:actual={spend_f:.6g},"
+                    f"reserved={ticket.reserved_amount:.6g},"
+                    f"committed_total={total_committed:.6g},"
+                    f"effective_cap={effective_cap:.6g}"
                 )
                 released = 0.0
             else:
@@ -772,12 +776,22 @@ class StoppingRuleTracker:
         """Advance round state and evaluate whether optimization must halt (latching terminal stop)."""
         if isinstance(incumbent_failures, bool) or not isinstance(incumbent_failures, int) or incumbent_failures < 0:
             raise ValueError("incumbent_failures must be a non-negative integer")
+        if cost_guard is not None and not isinstance(cost_guard, CostGuard):
+            raise TypeError("cost_guard must be a CostGuard or None")
+        if not isinstance(cost_guard_triggered, bool):
+            raise TypeError("cost_guard_triggered must be a bool")
+        if isinstance(promoted_findings, (str, bytes)) or not isinstance(promoted_findings, Iterable):
+            raise TypeError("promoted_findings must be a sequence of PromotedFinding instances")
+        validated_findings = tuple(promoted_findings)
+        for finding in validated_findings:
+            if not isinstance(finding, PromotedFinding):
+                raise TypeError("promoted_findings must contain PromotedFinding instances")
 
         self._rounds_evaluated += 1
         round_idx = self._rounds_evaluated
 
         new_high = 0
-        for finding in promoted_findings:
+        for finding in validated_findings:
             if finding.severity == "high":
                 sig = self._finding_signature(finding)
                 if sig not in self._seen_high_keys:

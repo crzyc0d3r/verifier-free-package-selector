@@ -110,6 +110,23 @@ class TestModelsDisposeGateAndControls(unittest.TestCase):
         self.assertIn("search", cand.tool_grants)
         self.assertNotIn("search", pkg.tool_grants)
 
+        # Ordered tuple fields must reject unordered sets/frozensets and bytearrays
+        for bad_seq in ({"c_z", "c_a"}, frozenset({"c_z", "c_a"}), bytearray(b"abc")):
+            with self.assertRaises(TypeError):
+                AcceptanceProtocol("p1", fail_first_case_ids=bad_seq)  # type: ignore[arg-type]
+            with self.assertRaises(TypeError):
+                AcceptanceProtocol("p1", eval_case_ids=bad_seq)  # type: ignore[arg-type]
+            with self.assertRaises(TypeError):
+                AcceptanceProtocol("p1", negative_control_ids=bad_seq)  # type: ignore[arg-type]
+            with self.assertRaises(TypeError):
+                AgentPackage(system_prompt="Stay focused.", validator_rules=bad_seq)  # type: ignore[arg-type]
+            with self.assertRaises(TypeError):
+                PackageDelta(prompt_additions=bad_seq)  # type: ignore[arg-type]
+            with self.assertRaises(TypeError):
+                PackageDelta(validator_rules_add=bad_seq)  # type: ignore[arg-type]
+            with self.assertRaises(TypeError):
+                PackageDelta(validator_rules_replace=bad_seq)  # type: ignore[arg-type]
+
     def test_apply_delta_negated_substring_and_conflicting_validator_rules(self) -> None:
         # Substring inside negated prompt sentence must NOT cause prompt_additions to be dropped
         neg_pkg = AgentPackage(system_prompt="Do NOT cite primary sources unless asked.")

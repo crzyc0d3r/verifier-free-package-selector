@@ -57,7 +57,7 @@ def _parse_strict_rubric_scores(raw_scores: Any) -> dict[str, int]:
     provided_keys = set(raw_scores.keys())
     if provided_keys != expected_keys:
         missing = sorted(expected_keys - provided_keys)
-        extra = sorted(provided_keys - expected_keys)
+        extra = sorted(repr(k) for k in (provided_keys - expected_keys))
         raise ValueError(f"Vendor rubric score keys mismatch: missing={missing}, extra={extra}")
     cleaned: dict[str, int] = {}
     for dim in RUBRIC_DIMENSIONS:
@@ -229,6 +229,12 @@ class MultiVendorProposeAdapter:
         anthropic_api_key: str | None = None,
         transport: TransportCallable | None = None,
     ) -> None:
+        if not isinstance(live, bool):
+            raise TypeError(f"live must be a bool, got {type(live).__name__}")
+        if config is not None and not isinstance(config, VendorEndpointConfig):
+            raise TypeError("config must be a VendorEndpointConfig or None")
+        if transport is not None and not callable(transport):
+            raise TypeError("transport must be callable or None")
         self._cfg = config or VendorEndpointConfig(
             openai_model=os.environ.get("OPENAI_MODEL", "gpt-4o-mini") or "gpt-4o-mini",
             anthropic_model=(
@@ -242,9 +248,11 @@ class MultiVendorProposeAdapter:
             if anthropic_api_key is None
             else anthropic_api_key
         )
+        if not isinstance(env_oai, str) or not isinstance(env_ant, str):
+            raise TypeError("API keys must be strings or None")
         self._openai_key = env_oai.strip()
         self._anthropic_key = env_ant.strip()
-        self._live_requested = bool(live)
+        self._live_requested = live
         self._transport = transport or _default_https_transport
 
     @property
@@ -406,6 +414,8 @@ class MultiVendorProposeAdapter:
             raise TypeError("seat must be a JudgeSeat")
         if not isinstance(package, AgentPackage):
             raise TypeError("package must be an AgentPackage")
+        if cost_guard is not None and not isinstance(cost_guard, CostGuard):
+            raise TypeError("cost_guard must be a CostGuard or None")
         redacted = redact_transcript(transcript, grader_strings=grader_strings)
         clean_text = redacted.cleaned_text
 
@@ -521,6 +531,10 @@ class MultiVendorProposeAdapter:
         """Synthesize a candidate PackageDelta addressing promoted findings and enforce LeakGuard."""
         if not isinstance(incumbent, AgentPackage):
             raise TypeError("incumbent must be an AgentPackage")
+        if leak_guard is not None and not isinstance(leak_guard, LeakGuard):
+            raise TypeError("leak_guard must be a LeakGuard or None")
+        if cost_guard is not None and not isinstance(cost_guard, CostGuard):
+            raise TypeError("cost_guard must be a CostGuard or None")
 
         use_oai = self.is_live_openai
         use_ant = (not use_oai) and self.is_live_anthropic
@@ -655,6 +669,8 @@ class MultiVendorProposeAdapter:
         """Generate multi-vendor veto-only R(Delta) review votes comparing candidate to incumbent."""
         if not isinstance(incumbent, AgentPackage) or not isinstance(candidate, AgentPackage):
             raise TypeError("incumbent and candidate must be AgentPackage instances")
+        if cost_guard is not None and not isinstance(cost_guard, CostGuard):
+            raise TypeError("cost_guard must be a CostGuard or None")
 
         votes: list[ReviewVote] = []
         sys_prompt = (

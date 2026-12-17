@@ -13,12 +13,15 @@ import sys
 import unittest
 
 from package_selector.cli import build_parser, main, run_end_to_end_demo
+from package_selector.dispose_gate import DisposeGateConfig
+from package_selector.models import TaskSuite, build_reference_domain_bundle
 from package_selector.resampling_bench import (
     compute_adapted_rrsi_tolerance,
     demonstrate_rrsi_flaws,
     generate_noisy_base_arm_pool,
     run_false_win_benchmark,
     run_gate_verification_suite,
+    run_sham_harm_self_check,
 )
 
 
@@ -31,6 +34,51 @@ class TestResamplingBenchAndCLI(unittest.TestCase):
         self.assertGreaterEqual(len(suite.outcomes), 8)
         for item in suite.outcomes:
             self.assertTrue(item.passed, msg=f"Self-check failed: {item.check_name}: {item.summary}")
+
+    def test_sham_harm_self_check_never_passes_vacuously_when_unattainable(self) -> None:
+        bundle = build_reference_domain_bundle()
+        # Construct an underpowered m_max = 5 suite (2^-5 = 0.03125 >= 0.025)
+        small_cases = tuple(
+            type(c)(
+                case_id=c.case_id,
+                cluster_id=c.cluster_id,
+                checks=c.checks,
+                pass_threshold=c.pass_threshold,
+                repetitions=1,
+            )
+            for c in bundle.paired_eval_suite.cases[:5]
+        )
+        underpowered_suite = TaskSuite(suite_id="underpowered-m5", cases=small_cases)
+        cfg = DisposeGateConfig(alpha=0.025, bootstrap_replicates=100, seed=42)
+
+        for label, delta in (
+            ("harmful", bundle.harmful_delta),
+            ("beneficial", bundle.beneficial_delta),
+        ):
+            outcome, res = run_sham_harm_self_check(
+                bundle.incumbent,
+                delta,
+                underpowered_suite,
+                bundle.negative_control_suite,
+                config=cfg,
+            )
+            self.assertTrue(res.halted_unattainable, msg=f"Expected halt for {label} delta")
+            self.assertFalse(
+                outcome.passed,
+                msg=f"run_sham_harm_self_check must not vacuously pass on unattainable suite ({label})",
+            )
+            self.assertEqual(len(res.controls.outcomes), 0)
+
+        # Also verify generator k_values is materialized and never silently dropped
+        gen_report = run_false_win_benchmark(
+            trials=10,
+            k_values=(k for k in (1, 2)),
+            repetitions_per_arm=2,
+            bootstrap_replicates=20,
+            seed=99,
+        )
+        self.assertIn("best_of_1", gen_report.regimes)
+        self.assertIn("best_of_2", gen_report.regimes)
 
     def test_rrsi_zero_tolerance_collapse_control_blindness_and_input_validation(self) -> None:
         identical_runs = {f"c_{i}": (0.8, 0.8, 0.8, 0.8) for i in range(5)}

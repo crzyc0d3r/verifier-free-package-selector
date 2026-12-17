@@ -507,6 +507,22 @@ class TestJuryCalibrationAndGuards(unittest.TestCase):
         concurrent_guard.settle(final_ticket.ticket_id, actual_spend=4.5)
         self.assertAlmostEqual(concurrent_guard.committed_spend, 24.5)
 
+        # Sub-picodollar CostGuard cap: exact settlement succeeds, while tiny overrun MUST lock
+        tiny_ok_guard = CostGuard(total_cap=1e-13, final_comparison_reserve=0.0)
+        t_exact = tiny_ok_guard.reserve(run_ceiling=5e-14, one_call_bound=0.0)
+        r_exact = tiny_ok_guard.settle(t_exact.ticket_id, actual_spend=5e-14)
+        self.assertFalse(r_exact.overrun_detected)
+        self.assertFalse(tiny_ok_guard.is_locked)
+
+        tiny_over_guard = CostGuard(total_cap=1e-13, final_comparison_reserve=0.0)
+        t_tiny = tiny_over_guard.reserve(run_ceiling=4.5e-14, one_call_bound=0.0)
+        r_tiny = tiny_over_guard.settle(t_tiny.ticket_id, actual_spend=5e-13)
+        self.assertTrue(r_tiny.overrun_detected)
+        self.assertTrue(r_tiny.guard_locked)
+        self.assertTrue(tiny_over_guard.is_locked)
+        with self.assertRaises(BudgetOverrunLockedError):
+            tiny_over_guard.reserve(run_ceiling=1e-15, one_call_bound=0.0)
+
     def test_stopping_rule_latch_and_live_vs_offline_adapter(self) -> None:
         tracker = StoppingRuleTracker(round_cap=5, no_new_high_patience=2)
         high_r1 = PromotedFinding(

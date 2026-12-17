@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import math
 import random
 from types import MappingProxyType
-from typing import Mapping, Sequence
+from typing import Iterable, Mapping, Sequence
 
 from .dispose_gate import (
     DisposeGateConfig,
@@ -82,11 +82,24 @@ def run_sham_harm_self_check(
     res = evaluate_dispose_gate(
         incumbent, harmful_candidate, eval_suite, control_suite, config=config
     )
-    ok = (not res.passed) and ((not res.controls_all_held) or (res.observed_mean_delta < 0.0))
-    summary = (
-        f"Sham-harm rejected (moved_controls={list(res.controls.moved_control_ids)}, "
-        f"mean_delta={res.observed_mean_delta:.4f})"
+    ok = (
+        (not res.halted_unattainable)
+        and (not res.passed)
+        and (bool(res.controls.moved_control_ids) or (res.observed_mean_delta < 0.0))
     )
+    if res.halted_unattainable:
+        summary = "Sham-harm check failed: suite halted pre-run as unattainable"
+    elif ok:
+        summary = (
+            f"Sham-harm rejected (moved_controls={list(res.controls.moved_control_ids)}, "
+            f"mean_delta={res.observed_mean_delta:.4f})"
+        )
+    else:
+        summary = (
+            f"Sham-harm check failed (passed={res.passed}, "
+            f"moved_controls={list(res.controls.moved_control_ids)}, "
+            f"mean_delta={res.observed_mean_delta:.4f})"
+        )
     return SelfCheckOutcome(check_name="sham_harm_delta_rejected", passed=ok, summary=summary), res
 
 
@@ -123,6 +136,10 @@ def compute_adapted_rrsi_tolerance(
         raise TypeError("seed must be an int")
     if not isinstance(base_case_runs, Mapping) or not base_case_runs:
         raise ValueError("base_case_runs must be a non-empty mapping")
+
+    for key in base_case_runs:
+        if not isinstance(key, str) or not key.strip():
+            raise ValueError(f"base_case_runs keys must be non-empty strings, got {key!r}")
 
     prepared: list[tuple[str, list[float]]] = []
     for cid in sorted(base_case_runs):
@@ -402,6 +419,8 @@ def generate_noisy_base_arm_pool(
     """Generate a symmetric noisy base-arm pool modeling sparse discrete rubric/check jitter under the null."""
     if isinstance(pool_repetitions, bool) or not isinstance(pool_repetitions, int) or pool_repetitions < 8:
         raise ValueError("pool_repetitions must be an integer >= 8")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise TypeError("seed must be an int")
 
     rng = random.Random(seed)
     case_specs: tuple[tuple[str, str, float], ...] = (
@@ -505,11 +524,13 @@ def _sample_arm_from_pool(
 ) -> tuple[dict[str, tuple[float, ...]], dict[str, tuple[float, ...]]]:
     randrange = rng.randrange
     t_arm: dict[str, tuple[float, ...]] = {}
-    for cid, values in pool.target_runs_by_case.items():
+    for cid in sorted(pool.target_runs_by_case):
+        values = pool.target_runs_by_case[cid]
         n_v = len(values)
         t_arm[cid] = tuple(values[randrange(n_v)] for _ in range(reps_per_case))
     c_arm: dict[str, tuple[float, ...]] = {}
-    for ctrl_id, values in pool.control_runs_by_id.items():
+    for ctrl_id in sorted(pool.control_runs_by_id):
+        values = pool.control_runs_by_id[ctrl_id]
         n_v = len(values)
         c_arm[ctrl_id] = tuple(values[randrange(n_v)] for _ in range(reps_per_case))
     return t_arm, c_arm
@@ -566,23 +587,48 @@ def run_false_win_benchmark(
         or repetitions_per_arm < 1
     ):
         raise ValueError("repetitions_per_arm must be an integer >= 1")
-    if isinstance(k_values, (str, bytes)) or not k_values:
+    if isinstance(k_values, (str, bytes, bytearray)) or not isinstance(k_values, Iterable):
         raise ValueError("k_values must be a non-empty sequence of positive integers")
-    for kv in k_values:
+    k_values_tuple = tuple(k_values)
+    if not k_values_tuple:
+        raise ValueError("k_values must be a non-empty sequence of positive integers")
+    for kv in k_values_tuple:
         if isinstance(kv, bool) or not isinstance(kv, int) or kv < 1:
             raise ValueError("All k_values must be positive integers")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise TypeError("seed must be an int")
+    DisposeGateConfig(
+        alpha=alpha,
+        bootstrap_replicates=bootstrap_replicates,
+        seed=seed,
+    )
+    if pool is not None:
+        if not isinstance(pool, SyntheticBaseArmPool):
+            raise TypeError("pool must be a SyntheticBaseArmPool or None")
+        if not pool.target_runs_by_case or not pool.target_case_clusters:
+            raise ValueError("pool target_runs_by_case and target_case_clusters must be non-empty")
+        if set(pool.target_runs_by_case.keys()) != set(pool.target_case_clusters.keys()):
+            raise ValueError("pool target_runs_by_case and target_case_clusters keys must match")
+        if not pool.control_runs_by_id or not pool.control_kinds:
+            raise ValueError("pool control_runs_by_id and control_kinds must be non-empty")
+        if set(pool.control_runs_by_id.keys()) != set(pool.control_kinds.keys()):
+            raise ValueError("pool control_runs_by_id and control_kinds keys must match")
 
     min_pool_size = max(40, 4 * repetitions_per_arm)
     active_pool = pool or generate_noisy_base_arm_pool(
         pool_repetitions=min_pool_size, seed=seed
     )
     needed_split = max(2, 2 * repetitions_per_arm)
-    for cid, values in active_pool.target_runs_by_case.items():
+    sorted_target_ids = tuple(sorted(active_pool.target_runs_by_case))
+    sorted_control_ids = tuple(sorted(active_pool.control_runs_by_id))
+    for cid in sorted_target_ids:
+        values = active_pool.target_runs_by_case[cid]
         if len(values) < needed_split:
             raise ValueError(
                 f"Target pool for {cid!r} has {len(values)} runs, fewer than required {needed_split}"
             )
-    for ctrl_id, values in active_pool.control_runs_by_id.items():
+    for ctrl_id in sorted_control_ids:
+        values = active_pool.control_runs_by_id[ctrl_id]
         if len(values) < needed_split:
             raise ValueError(
                 f"Control pool for {ctrl_id!r} has {len(values)} runs, fewer than required {needed_split}"
@@ -602,14 +648,16 @@ def run_false_win_benchmark(
     for trial_idx in range(trials):
         inc_t: dict[str, tuple[float, ...]] = {}
         cand_t: dict[str, tuple[float, ...]] = {}
-        for cid, values in active_pool.target_runs_by_case.items():
+        for cid in sorted_target_ids:
+            values = active_pool.target_runs_by_case[cid]
             chosen = rng_sh.sample(values, 2 * repetitions_per_arm)
             inc_t[cid] = tuple(chosen[:repetitions_per_arm])
             cand_t[cid] = tuple(chosen[repetitions_per_arm:])
 
         inc_c: dict[str, tuple[float, ...]] = {}
         cand_c: dict[str, tuple[float, ...]] = {}
-        for ctrl_id, values in active_pool.control_runs_by_id.items():
+        for ctrl_id in sorted_control_ids:
+            values = active_pool.control_runs_by_id[ctrl_id]
             chosen = rng_sh.sample(values, 2 * repetitions_per_arm)
             inc_c[ctrl_id] = tuple(chosen[:repetitions_per_arm])
             cand_c[ctrl_id] = tuple(chosen[repetitions_per_arm:])
@@ -623,11 +671,10 @@ def run_false_win_benchmark(
             seed=seed + 10000 + trial_idx,
         )
         gate_res = evaluate_dispose_gate_from_observations(paired_obs, ctrl_obs, config=cfg)
-        assert gate_res.bootstrap is not None
 
         if mean_delta > 0.0:
             sh_naive += 1
-        if gate_res.bootstrap.passed:
+        if gate_res.bootstrap is not None and gate_res.bootstrap.passed:
             sh_ci += 1
         if mean_delta > rrsi_tol.tolerance:
             sh_rrsi += 1
@@ -645,7 +692,7 @@ def run_false_win_benchmark(
     )
 
     # 2. Best-of-k null regimes (k = 1, 4, 8)
-    for k_val in k_values:
+    for k_val in k_values_tuple:
         rng_k = random.Random(seed + 4099 * k_val)
         b_naive = 0
         b_ci = 0
@@ -678,11 +725,10 @@ def run_false_win_benchmark(
             gate_res = evaluate_dispose_gate_from_observations(
                 best_paired, best_ctrls, config=cfg
             )
-            assert gate_res.bootstrap is not None
 
             if best_delta > 0.0:
                 b_naive += 1
-            if gate_res.bootstrap.passed:
+            if gate_res.bootstrap is not None and gate_res.bootstrap.passed:
                 b_ci += 1
             if best_delta > rrsi_tol.tolerance:
                 b_rrsi += 1
