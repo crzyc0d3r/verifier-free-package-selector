@@ -1,126 +1,187 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="560" viewBox="0 0 960 560" role="img" aria-labelledby="arch-title arch-desc">
-  <title id="arch-title">Verifier-Free Package Selector Propose and Dispose Architecture</title>
-  <desc id="arch-desc">Flow diagram showing SHA-256 protocol preregistration, pre-run attainability check, multi-vendor calibrated jury proposal with leak and cost guards, and three-part deterministic acceptance V(Delta), M(Delta), and veto-only R(Delta).</desc>
-  <style>
-    .bg { fill: #f8fafc; }
-    .panel-propose { fill: #eff6ff; stroke: #3b82f6; stroke-width: 1.5; stroke-dasharray: 6 4; }
-    .panel-dispose { fill: #f0fdf4; stroke: #16a34a; stroke-width: 1.5; stroke-dasharray: 6 4; }
-    .node { fill: #ffffff; stroke: #334155; stroke-width: 1.6; }
-    .node-accent { fill: #eef2ff; stroke: #4f46e5; stroke-width: 1.8; }
-    .node-accept { fill: #dcfce7; stroke: #15803d; stroke-width: 1.8; }
-    .node-halt { fill: #fef2f2; stroke: #dc2626; stroke-width: 1.6; }
-    .heading { font-family: system-ui, -apple-system, Segoe UI, sans-serif; font-size: 13px; font-weight: 700; fill: #0f172a; }
-    .sub { font-family: system-ui, -apple-system, Segoe UI, sans-serif; font-size: 11px; fill: #475569; }
-    .zone-label { font-family: system-ui, -apple-system, Segoe UI, sans-serif; font-size: 12px; font-weight: 700; fill: #1e3a8a; }
-    .zone-label-dispose { font-family: system-ui, -apple-system, Segoe UI, sans-serif; font-size: 12px; font-weight: 700; fill: #14532d; }
-    .edge { stroke: #475569; stroke-width: 1.8; fill: none; marker-end: url(#arrow); }
-    .edge-halt { stroke: #dc2626; stroke-width: 1.6; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrow-halt); }
-    .arrow-head { fill: #475569; }
-    .arrow-head-halt { fill: #dc2626; }
-    @media (prefers-color-scheme: dark) {
-      .bg { fill: #0f172a; }
-      .panel-propose { fill: #172554; stroke: #60a5fa; }
-      .panel-dispose { fill: #052e16; stroke: #4ade80; }
-      .node { fill: #1e293b; stroke: #94a3b8; }
-      .node-accent { fill: #312e81; stroke: #818cf8; }
-      .node-accept { fill: #14532d; stroke: #4ade80; }
-      .node-halt { fill: #450a0a; stroke: #f87171; }
-      .heading { fill: #f8fafc; }
-      .sub { fill: #cbd5e1; }
-      .zone-label { fill: #93c5fd; }
-      .zone-label-dispose { fill: #86efac; }
-      .edge { stroke: #cbd5e1; }
-      .edge-halt { stroke: #f87171; }
-      .arrow-head { fill: #cbd5e1; }
-      .arrow-head-halt { fill: #f87171; }
-    }
-  </style>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="1072" viewBox="0 0 960 1072" role="img" aria-labelledby="title description" font-family="Segoe UI">
+  <title id="title">How a proposed agent package passes or fails the acceptance checks</title>
+  <desc id="description">A SHA-256 ledger pins the evaluation design. A design that cannot reach the registered threshold halts before paid work.
+    Cost reservations and redaction protect a calibrated jury as it proposes a patch. LeakGuard checks the patch.
+    Acceptance requires staged tests and CI, paired statistical gains with every control held, and a favorable veto-only review.
+    Failing any check retains the current package. Only a pass on all three advances the package.</desc>
   <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" class="arrow-head"/>
-    </marker>
-    <marker id="arrow-halt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" class="arrow-head-halt"/>
-    </marker>
+    <style>
+      text { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; text-anchor: middle; }
+      .heading { font-size: 29px; font-weight: 700; letter-spacing: -.6px; }
+      .label { font-size: 24px; font-weight: 650; letter-spacing: -.3px; }
+      .detail { font-size: 20px; font-weight: 400; fill: #c0cfe2; }
+      .route { font-size: 19px; font-weight: 600; }
+      .ink { fill: #f1f5fc; }
+      .terminal { fill: #dae8fa; }
+      .reverse { fill: #10213a; }
+      .teal { color: #57e0cb; fill: currentColor; }
+      .blue { color: #8eb5ff; fill: currentColor; }
+      .orange { color: #ffad79; fill: currentColor; }
+      .neutral { color: #c1d4ea; fill: currentColor; }
+      .teal-panel { fill: #103633; stroke: #347d74; stroke-width: 1.5; }
+      .blue-panel { fill: #192e50; stroke: #466a9d; stroke-width: 1.5; }
+      .pool { fill: #203249; stroke: #849db9; stroke-width: 2; }
+    </style>
   </defs>
-
-  <rect x="0" y="0" width="960" height="560" rx="10" class="bg"/>
-
-  <!-- Pre-Run Protocol Row -->
-  <rect x="30" y="24" width="270" height="64" rx="8" class="node"/>
-  <text x="165" y="49" text-anchor="middle" class="heading">SHA-256 Preregistration Ledger</text>
-  <text x="165" y="69" text-anchor="middle" class="sub">Pin protocol, alpha, B=2000, controls C</text>
-
-  <rect x="345" y="24" width="290" height="64" rx="8" class="node-accent"/>
-  <text x="490" y="49" text-anchor="middle" class="heading">Pre-Run Attainability Invariant</text>
-  <text x="490" y="69" text-anchor="middle" class="sub">Verify p_min = 2^(-m_max) &lt; alpha</text>
-
-  <rect x="685" y="24" width="245" height="64" rx="8" class="node-halt"/>
-  <text x="807" y="49" text-anchor="middle" class="heading">Underpowered Halt</text>
-  <text x="807" y="69" text-anchor="middle" class="sub">Stop before any paid evaluation</text>
-
-  <line x1="300" y1="56" x2="345" y2="56" class="edge"/>
-  <line x1="635" y1="56" x2="685" y2="56" class="edge-halt"/>
-
-  <!-- Propose Zone -->
-  <rect x="30" y="114" width="900" height="132" rx="10" class="panel-propose"/>
-  <text x="48" y="132" class="zone-label">PROPOSE PHASE — Guarded Diagnostic Jury &amp; Patch Synthesis</text>
-
-  <rect x="48" y="158" width="265" height="72" rx="8" class="node"/>
-  <text x="180" y="184" text-anchor="middle" class="heading">Redactor &amp; Reservation CostGuard</text>
-  <text x="180" y="204" text-anchor="middle" class="sub">Strip verdicts/graders; reserve worst-case</text>
-
-  <rect x="348" y="158" width="275" height="72" rx="8" class="node"/>
-  <text x="485" y="184" text-anchor="middle" class="heading">Calibrated Multi-Vendor Jury</text>
-  <text x="485" y="204" text-anchor="middle" class="sub">5 rubric dims, Wilson 95% floors, quorum &gt;=2</text>
-
-  <rect x="658" y="158" width="254" height="72" rx="8" class="node"/>
-  <text x="785" y="184" text-anchor="middle" class="heading">Candidate Delta &amp; LeakGuard</text>
-  <text x="785" y="204" text-anchor="middle" class="sub">Apply theta_k + Delta; NFKC leak scan</text>
-
-  <path d="M 490 88 L 490 145 L 180 145 L 180 158" class="edge"/>
-  <line x1="313" y1="194" x2="348" y2="194" class="edge"/>
-  <line x1="623" y1="194" x2="658" y2="194" class="edge"/>
-
-  <!-- Dispose Zone -->
-  <rect x="30" y="268" width="900" height="268" rx="10" class="panel-dispose"/>
-  <text x="48" y="286" class="zone-label-dispose">DISPOSE PHASE — Statistical Acceptance &amp; Veto-Only Review</text>
-
-  <rect x="48" y="314" width="265" height="82" rx="8" class="node"/>
-  <text x="180" y="340" text-anchor="middle" class="heading">V(Delta): Fail-to-Pass &amp; CI</text>
-  <text x="180" y="360" text-anchor="middle" class="sub">!T(theta_k) &amp; T(theta_k+Delta) &amp; CI</text>
-  <text x="180" y="378" text-anchor="middle" class="sub">Check errors score strictly 0.0</text>
-
-  <rect x="345" y="314" width="280" height="82" rx="8" class="node-accent"/>
-  <text x="485" y="340" text-anchor="middle" class="heading">M(Delta): Dual Gate &amp; Controls C</text>
-  <text x="485" y="360" text-anchor="middle" class="sub">B=2000 5th-pct LB &gt; 0 &amp; sign-flip p &lt; alpha</text>
-  <text x="485" y="378" text-anchor="middle" class="sub">C != empty &amp; all controls HELD</text>
-
-  <rect x="658" y="314" width="254" height="82" rx="8" class="node"/>
-  <text x="785" y="340" text-anchor="middle" class="heading">R(Delta): Veto-Only Review</text>
-  <text x="785" y="360" text-anchor="middle" class="sub">Majority approval &amp; 0 high blockers</text>
-  <text x="785" y="378" text-anchor="middle" class="sub">Cannot override failing V or M</text>
-
-  <path d="M 785 230 L 785 300 L 180 300 L 180 314" class="edge"/>
-  <path d="M 785 300 L 485 300 L 485 314" class="edge"/>
-  <line x1="785" y1="230" x2="785" y2="314" class="edge"/>
-
-  <!-- Final Decision Row -->
-  <rect x="325" y="432" width="320" height="80" rx="8" class="node-accent"/>
-  <text x="485" y="462" text-anchor="middle" class="heading">Split Acceptance Gate</text>
-  <text x="485" y="484" text-anchor="middle" class="sub">Accept iff V(Delta) &amp; M(Delta) &amp; R(Delta)</text>
-
-  <rect x="688" y="438" width="224" height="68" rx="8" class="node-accept"/>
-  <text x="800" y="466" text-anchor="middle" class="heading">Select theta_k + Delta</text>
-  <text x="800" y="486" text-anchor="middle" class="sub">Advance package state</text>
-
-  <rect x="48" y="438" width="234" height="68" rx="8" class="node-halt"/>
-  <text x="165" y="466" text-anchor="middle" class="heading">Retain Incumbent theta_k</text>
-  <text x="165" y="486" text-anchor="middle" class="sub">Fail-closed rejection</text>
-
-  <path d="M 180 396 L 180 414 L 420 414 L 420 432" class="edge"/>
-  <line x1="485" y1="396" x2="485" y2="432" class="edge"/>
-  <path d="M 785 396 L 785 414 L 550 414 L 550 432" class="edge"/>
-  <line x1="645" y1="472" x2="688" y2="472" class="edge"/>
-  <line x1="325" y1="472" x2="282" y2="472" class="edge-halt"/>
+  <rect x="1" y="1" width="958" height="1070" rx="24" fill="#101b2a" stroke="#304157" stroke-width="2"/>
+  <!-- An unattainable design stops before a paid comparison. -->
+  <rect class="terminal" x="286" y="24" width="388" height="60" rx="30"/>
+  <g transform="translate(328 54)" stroke="#139d8d" fill="none" stroke-width="3" stroke-linecap="round">
+    <rect x="-13" y="-16" width="26" height="32" rx="5"/>
+    <path d="M-6-7H6M-6 0H6M-6 7h7"/>
+  </g>
+  <text class="label reverse" x="504" y="62">Preregister the protocol</text>
+  <g class="neutral">
+    <path d="M480 84v26" fill="none" stroke="#c1d4ea" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+    <path d="M-7 -10 0 2 7 -10Z" fill="#c1d4ea" transform="translate(480 117)"/>
+  </g>
+  <rect class="pool" x="284" y="121" width="392" height="83" rx="16"/>
+  <text class="label ink" x="480" y="154">Is the threshold attainable?</text>
+  <text class="detail" x="480" y="183">Check bootstrap feasibility, too.</text>
+  <g class="orange">
+    <path d="M677 162h41" fill="none" stroke="#ffad79" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" stroke-dasharray="8 8"/>
+    <path d="M-7 -10 0 2 7 -10Z" fill="#ffad79" transform="translate(725 162) rotate(-90)"/>
+    <text class="label" x="832" y="155">If it fails</text>
+    <text class="detail" x="832" y="183">No paid evaluation</text>
+  </g>
+  <g class="teal">
+    <text class="route" x="148" y="139">Sign-flip minimum</text>
+    <g class="ink" aria-label="Two to the power of minus m max must be less than alpha">
+      <text class="label" x="94" y="181">2</text>
+      <text class="route" x="117" y="169">−m</text>
+      <text class="route" x="152" y="176">max</text>
+      <text class="label" x="200" y="181">&lt; α</text>
+    </g>
+  </g>
+  <!-- Guarded proposal -->
+  <g class="teal">
+    <path d="M445 204v4q0 17-17 17H270q-20 0-20 20v5" fill="none" stroke="#57e0cb" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+    <path d="M-7 -10 0 2 7 -10Z" fill="#57e0cb" transform="translate(250 257)"/>
+    <text class="heading" x="250" y="290">Protect the run</text>
+    <text class="detail" x="250" y="317">Redact verdicts and grader text.</text>
+    <g transform="translate(250 394)">
+      <rect x="-139" y="-56" width="164" height="112" rx="12" fill="#103633" stroke="#347d74" stroke-width="2"/>
+      <path d="M-119-33h42m16 0h59M-119-11h16M-44 11h39M-119 33h65m17 0h31" stroke-width="5" opacity=".75" fill="none" stroke="#57e0cb" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="-92" y="-18" width="87" height="14" rx="5" opacity=".34"/>
+      <rect x="-122" y="4" width="67" height="14" rx="5" opacity=".34"/>
+      <path d="M50-20v-9a27 27 0 0 1 54 0v9" stroke-width="8" fill="none" stroke="#57e0cb" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="31" y="-21" width="92" height="72" rx="14" fill="#143b3f" stroke="#57e0cb" stroke-width="2.6"/>
+      <circle cx="77" cy="9" r="9"/>
+      <path stroke-width="7" d="M77 11v16" fill="none" stroke="#57e0cb" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <rect class="teal-panel" x="64" y="468" width="372" height="78" rx="14"/>
+    <text class="label ink" x="250" y="500">CostGuard</text>
+    <text class="detail" x="250" y="528">Reserve the worst-case call cost</text>
+    <path d="M150 546v52q0 21 21 21h108" fill="none" stroke="#57e0cb" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+    <path d="M-7 -10 0 2 7 -10Z" fill="#57e0cb" transform="translate(286 619) rotate(-90)"/>
+    <text class="route" x="221" y="596">Budget</text>
+  </g>
+  <g class="blue">
+    <path d="M515 204v4q0 17 17 17h158q20 0 20 20v5" fill="none" stroke="#8eb5ff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+    <path d="M-7 -10 0 2 7 -10Z" fill="#8eb5ff" transform="translate(710 257)"/>
+    <text class="heading" x="710" y="290">Calibrate the jury</text>
+    <text class="detail" x="710" y="317">Vendors score five dimensions.</text>
+    <g transform="translate(710 394)">
+      <path stroke-width="2.4" opacity=".55" d="M-105-8V3q0 12 12 12H93q12 0 12-12V-8M0-8v37" fill="none" stroke="#8eb5ff" stroke-linecap="round" stroke-linejoin="round"/>
+      <g fill="none" stroke="#8eb5ff" stroke-width="2.6" stroke-linecap="round" transform="translate(-105 -32)">
+        <circle r="22" fill="#192e50" stroke-opacity=".7"/>
+        <circle cy="-6" r="6"/>
+        <path d="M-11 11a11 9 0 0 1 22 0"/>
+      </g>
+      <g fill="none" stroke="#8eb5ff" stroke-width="2.6" stroke-linecap="round" transform="translate(0 -32)">
+        <circle r="22" fill="#192e50" stroke-opacity=".7"/>
+        <circle cy="-6" r="6"/>
+        <path d="M-11 11a11 9 0 0 1 22 0"/>
+      </g>
+      <g fill="none" stroke="#8eb5ff" stroke-width="2.6" stroke-linecap="round" transform="translate(105 -32)">
+        <circle r="22" fill="#192e50" stroke-opacity=".7"/>
+        <circle cy="-6" r="6"/>
+        <path d="M-11 11a11 9 0 0 1 22 0"/>
+      </g>
+      <g stroke="#8eb5ff" stroke-width="1.7" fill="#274783">
+        <rect x="-120" y="29" width="40" height="25" rx="5"/>
+        <rect x="-70" y="29" width="40" height="25" rx="5"/>
+        <rect x="-20" y="29" width="40" height="25" rx="5"/>
+        <rect x="30" y="29" width="40" height="25" rx="5"/>
+        <rect x="80" y="29" width="40" height="25" rx="5"/>
+      </g>
+      <path stroke-width="3.5" d="M-111 42h22m28 0h22m28 0h22m28 0h22m28 0h22" fill="none" stroke="#8eb5ff" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <rect class="blue-panel" x="524" y="468" width="372" height="78" rx="14"/>
+    <text class="label ink" x="710" y="500">Promote findings</text>
+    <text class="detail" x="710" y="528">Require calibrated agreement</text>
+    <path d="M810 546v52q0 21-21 21H681" fill="none" stroke="#8eb5ff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+    <path d="M-7 -10 0 2 7 -10Z" fill="#8eb5ff" transform="translate(674 619) rotate(90)"/>
+    <text class="route" x="739" y="596">Evidence</text>
+  </g>
+  <rect class="pool" x="290" y="577" width="380" height="84" rx="16"/>
+  <text class="label ink" x="480" y="612">Propose patch Δ</text>
+  <text class="detail" x="480" y="640">LeakGuard scans the candidate</text>
+  <!-- A review can veto but cannot rescue a failed test or control. -->
+  <g class="teal">
+    <path d="M422 661v4q0 17-17 17H197q-21 0-21 21v4" fill="none" stroke="#57e0cb" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+    <path d="M-7 -10 0 2 7 -10Z" fill="#57e0cb" transform="translate(176 714)"/>
+    <text class="label" x="176" y="744">V(Δ) · Tests</text>
+    <g transform="translate(176 783)">
+      <g class="orange">
+        <circle cx="-63" r="18" fill-opacity=".12" stroke="#ffad79" stroke-width="2"/>
+        <path d="M-69-6l12 12m-12 0 12-12" fill="none" stroke="#ffad79" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      </g>
+      <path d="M-30 0h52" fill="none" stroke="#57e0cb" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <path d="M-7 -10 0 2 7 -10Z" fill="#57e0cb" transform="translate(29 0) rotate(-90)"/>
+      <g transform="translate(63 0)">
+        <circle r="18" fill="#57e0cb" fill-opacity=".13" stroke="#57e0cb" stroke-width="2"/>
+        <path d="M-8 0l6 6 11-12" fill="none" stroke="#57e0cb" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      </g>
+    </g>
+    <text class="detail" x="176" y="832">Staged tests flip from</text>
+    <text class="detail" x="176" y="858">fail to pass. CI passes.</text>
+    <path d="M176 876v19q0 21 21 21h87" fill="none" stroke="#57e0cb" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+    <path d="M-7 -10 0 2 7 -10Z" fill="#57e0cb" transform="translate(291 916) rotate(-90)"/>
+  </g>
+  <g class="blue">
+    <path d="M480 661v46" fill="none" stroke="#8eb5ff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+    <path d="M-7 -10 0 2 7 -10Z" fill="#8eb5ff" transform="translate(480 714)"/>
+    <text class="label" x="480" y="744">M(Δ) · Evidence</text>
+    <g transform="translate(480 785)">
+      <path stroke-width="2" d="M-105 16h210M-89-22v43" opacity=".53" fill="none" stroke="#8eb5ff" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M-72 16C-24 16-31-27 9-27S42 16 96 16" fill="#8eb5ff" fill-opacity=".14" stroke="#8eb5ff" stroke-width="2.7"/>
+      <path d="M-40-9v29" fill="none" stroke="#57e0cb" stroke-width="3" stroke-dasharray="4 5"/>
+      <circle cx="-40" cy="16" r="4.5" fill="#57e0cb"/>
+    </g>
+    <text class="detail" x="480" y="832">Lower bound &gt; 0 and p &lt; α.</text>
+    <text class="detail" x="480" y="858">Controls exist and all hold.</text>
+    <path d="M480 870v10" fill="none" stroke="#8eb5ff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+    <path d="M-7 -10 0 2 7 -10Z" fill="#8eb5ff" transform="translate(480 886)"/>
+  </g>
+  <g class="orange">
+    <path d="M538 661v4q0 17 17 17h208q21 0 21 21v4" fill="none" stroke="#ffad79" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+    <path d="M-7 -10 0 2 7 -10Z" fill="#ffad79" transform="translate(784 714)"/>
+    <text class="label" x="784" y="744">R(Δ) · Veto review</text>
+    <g transform="translate(784 783)">
+      <path d="M0-24 24-15V1Q24 17 0 25Q-24 17-24 1v-16Z" fill-opacity=".13" stroke="#ffad79" stroke-width="2.5"/>
+      <path d="M-9-1l7 7 12-13M-81 0h40M41 0h40" fill="none" stroke="#ffad79" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <circle cx="-82" r="4"/>
+      <circle cx="82" r="4"/>
+    </g>
+    <text class="detail" x="784" y="832">Require a quorum, majority</text>
+    <text class="detail" x="784" y="858">and no severe blockers.</text>
+    <path d="M784 876v19q0 21-21 21h-87" fill="none" stroke="#ffad79" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+    <path d="M-7 -10 0 2 7 -10Z" fill="#ffad79" transform="translate(669 916) rotate(90)"/>
+  </g>
+  <rect class="pool" x="295" y="889" width="370" height="54" rx="14"/>
+  <text class="label ink" x="480" y="924">Do all three checks pass?</text>
+  <g class="orange">
+    <path d="M427 943v6q0 20-20 20H271q-21 0-21 21" fill="none" stroke="#ffad79" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" stroke-dasharray="8 8"/>
+    <path d="M-7 -10 0 2 7 -10Z" fill="#ffad79" transform="translate(250 994)"/>
+    <text class="route" x="176" y="977">No</text>
+    <text class="label" x="250" y="1032">Keep the current package</text>
+  </g>
+  <g class="neutral">
+    <path d="M533 943v6q0 20 20 20h136q21 0 21 21" fill="none" stroke="#c1d4ea" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+    <path d="M-7 -10 0 2 7 -10Z" fill="#c1d4ea" transform="translate(710 994)"/>
+    <text class="route" x="784" y="977">Yes</text>
+    <rect class="terminal" x="539" y="998" width="342" height="52" rx="26"/>
+    <text class="label reverse" x="710" y="1032">Adopt the candidate</text>
+  </g>
 </svg>
