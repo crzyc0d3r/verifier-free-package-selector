@@ -49,7 +49,7 @@ def _freeze_bool_mapping(raw: Mapping[str, bool], field_name: str) -> Mapping[st
 
 
 def _freeze_str_frozenset(raw: Iterable[str], field_name: str) -> frozenset[str]:
-    if isinstance(raw, (str, bytes)) or not isinstance(raw, Iterable):
+    if isinstance(raw, (str, bytes, bytearray)) or not isinstance(raw, Iterable):
         raise TypeError(f"{field_name} must be an iterable of strings, not {type(raw).__name__}")
     items: set[str] = set()
     for item in raw:
@@ -59,9 +59,11 @@ def _freeze_str_frozenset(raw: Iterable[str], field_name: str) -> frozenset[str]
     return frozenset(items)
 
 
-def _freeze_str_tuple(raw: Sequence[str] | Iterable[str], field_name: str) -> tuple[str, ...]:
-    if isinstance(raw, (str, bytes)) or not isinstance(raw, Iterable):
-        raise TypeError(f"{field_name} must be a sequence of strings, not {type(raw).__name__}")
+def _freeze_str_tuple(raw: Sequence[str], field_name: str) -> tuple[str, ...]:
+    if isinstance(raw, (str, bytes, bytearray, set, frozenset)) or not isinstance(raw, Sequence):
+        raise TypeError(
+            f"{field_name} must be an ordered sequence of strings, not {type(raw).__name__}"
+        )
     items: list[str] = []
     for item in raw:
         if not isinstance(item, str) or not item.strip():
@@ -424,8 +426,12 @@ class PackageCheck:
 def check_prompt_contains(
     check_id: str, substring: str, *, case_sensitive: bool = False, description: str = ""
 ) -> PackageCheck:
+    if not isinstance(substring, str):
+        raise TypeError("substring must be a str")
     if not substring:
         raise ValueError("substring must be non-empty")
+    if not isinstance(case_sensitive, bool):
+        raise TypeError("case_sensitive must be a bool")
     needle = substring if case_sensitive else substring.lower()
 
     def _pred(pkg: AgentPackage) -> bool:
@@ -442,8 +448,12 @@ def check_prompt_contains(
 def check_prompt_excludes(
     check_id: str, substring: str, *, case_sensitive: bool = False, description: str = ""
 ) -> PackageCheck:
+    if not isinstance(substring, str):
+        raise TypeError("substring must be a str")
     if not substring:
         raise ValueError("substring must be non-empty")
+    if not isinstance(case_sensitive, bool):
+        raise TypeError("case_sensitive must be a bool")
     needle = substring if case_sensitive else substring.lower()
 
     def _pred(pkg: AgentPackage) -> bool:
@@ -464,8 +474,15 @@ def check_skill_present(
     required_substring: str | None = None,
     description: str = "",
 ) -> PackageCheck:
+    if not isinstance(skill_name, str):
+        raise TypeError("skill_name must be a str")
     if not skill_name.strip():
         raise ValueError("skill_name must be non-empty")
+    if required_substring is not None:
+        if not isinstance(required_substring, str):
+            raise TypeError("required_substring must be a str or None")
+        if not required_substring:
+            raise ValueError("required_substring must be non-empty when provided")
 
     def _pred(pkg: AgentPackage) -> bool:
         if skill_name not in pkg.skills:
@@ -487,6 +504,8 @@ def check_skill_present(
 
 
 def check_tool_granted(check_id: str, tool_name: str, *, description: str = "") -> PackageCheck:
+    if not isinstance(tool_name, str):
+        raise TypeError("tool_name must be a str")
     if not tool_name.strip():
         raise ValueError("tool_name must be non-empty")
     return PackageCheck(
@@ -497,6 +516,8 @@ def check_tool_granted(check_id: str, tool_name: str, *, description: str = "") 
 
 
 def check_tool_revoked(check_id: str, tool_name: str, *, description: str = "") -> PackageCheck:
+    if not isinstance(tool_name, str):
+        raise TypeError("tool_name must be a str")
     if not tool_name.strip():
         raise ValueError("tool_name must be non-empty")
     return PackageCheck(
@@ -509,6 +530,8 @@ def check_tool_revoked(check_id: str, tool_name: str, *, description: str = "") 
 def check_approval_gate(
     check_id: str, gate_name: str, *, required_state: bool = True, description: str = ""
 ) -> PackageCheck:
+    if not isinstance(gate_name, str):
+        raise TypeError("gate_name must be a str")
     if not gate_name.strip():
         raise ValueError("gate_name must be non-empty")
     if not isinstance(required_state, bool):
@@ -521,6 +544,8 @@ def check_approval_gate(
 
 
 def check_validator_rule(check_id: str, rule_name: str, *, description: str = "") -> PackageCheck:
+    if not isinstance(rule_name, str):
+        raise TypeError("rule_name must be a str")
     if not rule_name.strip():
         raise ValueError("rule_name must be non-empty")
     return PackageCheck(
@@ -537,9 +562,20 @@ def check_rubric_panel(
     description: str = "",
 ) -> PackageCheck:
     """Build a panel-mean check across 2 to 5 deterministic rubric dimension scorers."""
+    if not isinstance(dimension_scorers, Mapping):
+        raise TypeError("dimension_scorers must be a mapping of dimension name -> callable")
     if not (2 <= len(dimension_scorers) <= 5):
         raise ValueError("dimension_scorers must contain between 2 and 5 dimensions")
-    frozen_scorers = tuple(sorted(dimension_scorers.items()))
+    validated_items: list[tuple[str, Callable[..., bool | float]]] = []
+    for dim_name, scorer in dimension_scorers.items():
+        if not isinstance(dim_name, str) or not dim_name.strip():
+            raise ValueError(
+                f"dimension_scorers keys must be non-empty strings, got {dim_name!r}"
+            )
+        if not callable(scorer):
+            raise TypeError(f"dimension_scorers[{dim_name!r}] must be callable")
+        validated_items.append((dim_name, scorer))
+    frozen_scorers = tuple(sorted(validated_items, key=lambda kv: kv[0]))
 
     def _panel_pred(pkg: AgentPackage, rep_idx: int) -> float:
         total = 0.0
@@ -598,6 +634,8 @@ class EvaluationCase:
             raise ValueError("case_id must be a non-empty string")
         if not isinstance(self.cluster_id, str) or not self.cluster_id.strip():
             raise ValueError("cluster_id must be a non-empty string")
+        if isinstance(self.checks, (str, bytes)):
+            raise TypeError("checks must be a sequence of PackageCheck instances")
         checks_tuple = tuple(self.checks)
         if not checks_tuple:
             raise ValueError(f"EvaluationCase {self.case_id!r} must contain at least one check")
@@ -619,6 +657,8 @@ class EvaluationCase:
             raise TypeError("repetitions must be an int")
         if self.repetitions < 1:
             raise ValueError("repetitions must be >= 1")
+        if not isinstance(self.is_negative_control, bool):
+            raise TypeError("is_negative_control must be a bool")
         if self.control_kind not in ("scored", "pass_fail"):
             raise ValueError("control_kind must be 'scored' or 'pass_fail'")
 

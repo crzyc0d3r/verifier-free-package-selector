@@ -6,7 +6,7 @@ Tool-using agents perform open-ended analytical and operational work where progr
 
 `verifier-free-package-selector` (`package_selector`) implements a clean **Propose / Dispose** separation inspired by [arXiv:2612.21080](https://arxiv.org/abs/2612.21080) and [AIDAChip-Inc/Onus](https://github.com/AIDAChip-Inc/Onus):
 
-- **Propose Phase (Multi-Vendor Diagnostic Jury & Patch Synthesis):** Distinct-vendor rubric evaluators score redacted transcripts across five fixed dimensions, filter seats through exact 95% Wilson calibration floors, promote findings only on calibrated quorum (or calibrated in-house confirmation of outside high-severity issues), and propose leak-checked `PackageDelta` patches under a thread-safe reservation-based `CostGuard`.
+- **Propose Phase (Multi-Vendor Diagnostic Jury & Patch Synthesis):** Distinct-vendor rubric evaluators score redacted transcripts across five fixed dimensions, filter seats through registered point-estimate calibration floors accompanied by exact 95% Wilson score confidence intervals, promote findings only on calibrated quorum (or calibrated in-house confirmation of outside high-severity issues), and propose leak-checked `PackageDelta` patches under a thread-safe reservation-based `CostGuard`.
 - **Dispose Phase (Deterministic Dual Statistical Acceptance & Negative Controls):** Candidate updates $`\theta_k + \Delta`$ are accepted **only** when they pass pre-run attainability, flip staged fail-first tests from fail to pass with green CI checks, clear **both** a 3-stage hierarchical bootstrap confidence bound ($`B = 2000`$) and a zero-tie-excluded paired sign-flip permutation test ($`p < \alpha`$), hold every registered negative control $`c \in C`$, and survive veto-only review $`R(\Delta)`$.
 
 ---
@@ -48,7 +48,7 @@ Given incumbent package $`\theta_k`$ and proposed patch $`\Delta`$, the package 
 ### 4. Multi-Vendor Rubric Jury, Wilson Calibration & Guards
 
 - **Turn Score:** $`N \ge 3`$ distinct-vendor judges score $`K = (\text{Correctness}, \text{Evidence}, \text{Scope}, \text{Autonomy}, \text{Expert value})`$ in $`\{0, 1, 2\}`$ with normalized score $`r = \frac{1}{\lvert J_t \rvert} \sum_{j \in J_t} \frac{1}{2\lvert K \rvert} \sum_{d \in K} s_{j,d} \in [0, 1]`$, requiring quorum $`\lvert J_t \rvert \ge 2`$ after 1 retry and resolving ties or quorum failures to `PARTIAL`.
-- **Wilson 95% Calibration:** Computes `catch_rate`, `kept_pass_rate`, and `cause_agreement` with exact Wilson score intervals ($`z = 1.96`$), filtering out seats below registered floors (`0.70`, `0.85`, `0.65`).
+- **Calibration & Wilson 95% Confidence Intervals:** Computes `catch_rate`, `kept_pass_rate`, and `cause_agreement` point estimates alongside exact 95% Wilson score confidence intervals ($`z = 1.96`$), filtering out seats whose point estimates fall below registered floors (`0.70`, `0.85`, `0.65`).
 - **Leak & Cost Guards:** Redacts test blocks, verdict lines, and grader strings from transcripts; blocks patches echoing Unicode-NFKC / case-folded / delimiter-stripped task IDs, symbols, or graded values; reserves worst-case `(run_ceiling + one_call_bound)` per parallel call while protecting `final_comparison_reserve` and permanently locking on overrun.
 
 ---
@@ -57,6 +57,9 @@ Given incumbent package $`\theta_k`$ and proposed patch $`\Delta`$, the package 
 
 | File Path | Responsibility |
 | --- | --- |
+| `.gitignore` | Repository ignore patterns for bytecode caches, virtual environments, and local artifacts |
+| `README.md` | Project overview, mathematical specification, practical use cases, benchmarks, and usage guide |
+| `requirements.txt` | Dependency manifest (pure Python 3.10+ standard library; zero third-party runtime dependencies) |
 | `docs/architecture.svg` | Self-contained light/dark SVG diagram of the Propose/Dispose pipeline and three-part acceptance gate |
 | `package_selector/__init__.py` | Public package exports for models, statistical criteria, jury calibration, guards, and benchmarks |
 | `package_selector/__main__.py` | Module execution entrypoint enabling `python -m package_selector` |
@@ -68,11 +71,73 @@ Given incumbent package $`\theta_k`$ and proposed patch $`\Delta`$, the package 
 | `package_selector/resampling_bench.py` | `A/A` and `sham-harm` self-checks, Adapted RRSI 2,000-split baseline & flaw isolator, and Split-half / Best-of-$`k`$ ($`k=1,4,8`$) false-win benchmark |
 | `package_selector/llm_adapter.py` | Optional `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` standard-library HTTPS propose/review adapter with deterministic offline fallback |
 | `package_selector/cli.py` | Command-line interface implementing `demo`, `attainability`, `verify-gate`, and `benchmark` subcommands |
+| `use_cases/__init__.py` | Lazy-loaded registry and `run_all_use_cases` runner for practical real-world scenarios |
+| `use_cases/__main__.py` | Module entrypoint enabling `python -B -m use_cases --json` |
+| `use_cases/_common.py` | Shared strict configuration merging, numeric/identifier validation, and defensive copying helpers |
+| `use_cases/clinical_triage_release_gate.py` | Multi-site clinical triage copilot release gate with preregistration, LeakGuard, Wilson calibration, and negative-control regression shielding |
+| `use_cases/secops_multi_candidate_triage.py` | Cloud SecOps incident-response Best-of-$`k`$ null false-win audit, RRSI flaw isolation, and veto-only security review tournament |
+| `use_cases/fintech_cluster_power_and_budget_planner.py` | FinTech AML/KYC cluster-aware power planner, zero-tie exclusion, `CostGuard` reserve/overrun drills, and 2-round staged evolution |
+| `benchmarks/__init__.py` | PEP 562 lazy exports for the offline benchmark harness |
+| `benchmarks/bench_use_cases.py` | Wall-clock latency (`perf_counter`), isolated `tracemalloc` peak delta memory, and deterministic quality-metric benchmarks |
 | `tests/__init__.py` | Unit test package marker |
 | `tests/test_attainability_and_stats.py` | Scenario 1 unit tests: $`m_{\max}=5,6`$ attainability boundaries, zero-delta tie exclusion, exact $`2^{16}`$ vs conservative MC $`m=17`$, and hierarchical bootstrap |
 | `tests/test_dispose_gate_and_controls.py` | Scenario 2 unit tests: `AgentPackage` deep immutability, check-error `0.0` invariant, `A/A` & `sham-harm`, empty/missing/zero-variance controls, and veto-only `R(Delta)` |
 | `tests/test_jury_and_guards.py` | Scenario 3 unit tests: rubric validation, 1-retry quorum, Wilson 95% calibration floors, finding promotion, normalized `LeakGuard`, and multi-threaded `CostGuard` |
 | `tests/test_resampling_and_cli.py` | Scenario 4 unit tests: Split-half & Best-of-$`k`$ ($`k=1,4,8`$) false-win benchmark, RRSI zero-tolerance collapse, CLI JSON modes, and `PYTHONHASHSEED` determinism |
+| `tests/test_use_cases.py` | End-to-end tests for all 3 practical use cases, strict input validation, copy isolation, `PYTHONHASHSEED` determinism, benchmark CLI & `tracemalloc` delta isolation, and core package invariants |
+
+---
+
+## Practical Use Cases
+
+The [`use_cases/`](use_cases/__init__.py) package provides three standalone, 100% offline operational workflows demonstrating where statistically gated verifier-free package evolution prevents silent regressions and noise-driven updates:
+
+1. **Clinical Triage Copilot Release Gate (`clinical_triage_release_gate`)** — [`use_cases/clinical_triage_release_gate.py`](use_cases/clinical_triage_release_gate.py):
+   - Halts an underpowered 5-pair single-site pilot ($`p_{\min} = 0.03125 \ge 0.025`$) pre-run (and short-circuits paid evaluations with zero spend whenever the production design is unattainable) while approving a 4-site, 16-pair clinical design ($`B = 1000`$).
+   - Pins the acceptance protocol in a SHA-256 hash-chained `PreregistrationLedger` (with a documented amendment enabling retrospective 20-point drop protection).
+   - Filters a noisy vendor seat via registered point-estimate calibration floors accompanied by surfaced exact 95% Wilson score confidence intervals, evaluates redacted transcripts through a 1-retry quorum feeding live jury ballots directly into finding promotion, and blocks an NFKC/delimiter-obfuscated benchmark shortcut via `LeakGuard`.
+   - Isolates every acceptance gate independently: blocks a shadow-control regression patch that clears $`V(\Delta)`$, paired eval ($`\Delta = +0.659`$, where a naive $`\Delta > 0`$ baseline falsely accepts), and $`R(\Delta)`$ exclusively via all three negative controls (pediatric pass/fail, scored + retrospective formulary, and zero-variance allergy); blocks a broken-CI patch that clears $`M(\Delta)`$ and $`R(\Delta)`$ exclusively via $`V(\Delta)`$; and accepts only the clean clinical hardening update ($`\Delta = +0.659`$, exact $`p = 1/65536`$).
+2. **SecOps Incident-Response Best-of-$`k`$ False-Win Audit & Veto Governance (`secops_multi_candidate_triage`)** — [`use_cases/secops_multi_candidate_triage.py`](use_cases/secops_multi_candidate_triage.py):
+   - Builds a dedicated 7-cluster SecOps incident-triage score pool ($`4`$ repetitions/arm, $`100`$ trials/regime, $`B = 150`$ resampling replicates) and compares Naive keep-best, CI-only, Adapted RRSI, and Dual-Gate + Controls across Split-half A/A and Best-of-$`k`$ ($`k \in \{1, 4, 8\}`$) null resampling alongside a paired true-positive sensitivity arm (`target_gain_shift = 0.08` on 6 of 7 incident clusters with $`\alpha`$-scaled `mc_permutations`) measuring paired-evaluation power (`97.0%`), end-to-end true-positive power (`78.0%`), and unchanged negative-control hold stability (`81.0%`).
+   - Enforces pre-run attainability on the 12-pair confirmatory tournament (short-circuiting self-checks and paid `CostGuard` reservations with zero spend whenever $`2^{-12} \ge \alpha`$), isolates RRSI's zero-tolerance collapse and control blindness, runs `A/A` and `sham-harm` self-checks, and executes a 3-candidate tournament proving that unanimous review cannot override a failing placebo patch ($`V(\Delta) = \text{False}`$), outside red-team + calibrated in-house high-severity confirmation vetoes a statistically passing lateral-movement patch via $`R(\Delta)`$, and only the hardened SecOps patch advances.
+3. **FinTech Compliance Cluster-Aware Power, Budget & Multi-Round Evolution Planner (`fintech_cluster_power_and_budget_planner`)** — [`use_cases/fintech_cluster_power_and_budget_planner.py`](use_cases/fintech_cluster_power_and_budget_planner.py):
+   - Audits cluster-aware attainability across 8 AML/KYC regulatory jurisdictions ($`B = 1000`$, $`B_{\mathrm{mc}} = 4000`$), halting 5 clusters at $`\alpha = 0.025`$ and short-circuiting paid runs with zero spend whenever the full design is unattainable.
+   - Proves both halves of the dual statistical gate through `evaluate_dispose_gate_from_observations`: a 5-non-zero + 3-zero-tie jurisdiction case where hierarchical bootstrap passes ($`\mathrm{LB}_{95} > 0`$) while exact zero-tie-excluded sign-flip permutation rejects ($`m = 5`$, $`p = 0.03125`$), and a high within-jurisdiction variance case where exact cluster permutation passes ($`p = 1/256`$) while hierarchical bootstrap rejects ($`\mathrm{LB}_{95} \le 0`$).
+   - Verifies full-precision `CostGuard` `operational_cap` final-reserve protection (`projected_total <= total_cap` while `projected_op > operational_cap`), unused reservation release, permanent overrun lockdown (`BudgetOverrunLockedError`), calibrated quorum finding promotion via `promote_findings()`, and a two-round staged evolution ($`\theta_0 \to \theta_1 \to \theta_2`$) contrasting exact cluster enumeration ($`m = 8`$, $`p = 1/256`$) with pair-level conservative Monte Carlo ($`m = 32 > 16`$, $`p = 1/4001`$).
+
+Run all three practical use cases together or individually (each module supports `--json` and `--seed`):
+
+```bash
+# Run all practical use cases and emit structured JSON
+python -B -m use_cases --json
+
+# Run an individual scenario
+python -B -m use_cases.clinical_triage_release_gate --json --seed 20261216
+python -B -m use_cases.secops_multi_candidate_triage --json --seed 20261216
+python -B -m use_cases.fintech_cluster_power_and_budget_planner --json --seed 20261216
+```
+
+---
+
+## Benchmarks
+
+[`benchmarks/bench_use_cases.py`](benchmarks/bench_use_cases.py) measures real `time.perf_counter()` wall-clock latency (`mean_ms`, `p50_ms`, `p95_ms`, `ops_per_sec`) after configurable untimed warm-up passes (`--warmup`, default `1`), isolated `tracemalloc` peak allocation deltas (`peak_memory_kb`), and deterministic baseline-vs-solution `quality_metrics` across every use case:
+
+```bash
+# Default per-workload sample sizes (runs=20 for clinical/fintech, runs=8 for SecOps, warmup=1)
+python -B -m benchmarks.bench_use_cases --json
+
+# Override iteration count or warm-up explicitly
+python -B -m benchmarks.bench_use_cases --runs 10 --warmup 1 --seed 20261216 --json
+```
+
+Measured locally on Python 3.13 (pure standard library, offline, `warmup=1`, `seed=20261216`; workload parameters: clinical $`B=1000`$, SecOps `trials=100`, $`B=150`$, `reps=4`, FinTech $`B=1000`$, $`B_{\mathrm{mc}}=4000`$; `quality_metrics` verified bit-identical across `PYTHONHASHSEED=1` and `PYTHONHASHSEED=42`):
+
+| Use Case | Runs | Mean (ms) | P50 (ms) | P95 (ms) | Throughput (ops/s) | Peak Delta (KiB) | Key Verified Quality Outcomes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `clinical_triage_release_gate` | 20 | 58.47 | 57.28 | 61.38 | 17.10 | 155.40 | Pilot halted; 1 seat disqualified (floors + Wilson 95% CIs); leak blocked; naive baseline falsely accepts regression vs 3/3 controls blocking it; broken-CI blocked by $`V(\Delta)`$; hardening accepted ($`\Delta = +0.659`$, $`p = 1.53 \times 10^{-5}`$) |
+| `secops_multi_candidate_triage` | 8 | 2408.78 | 2403.74 | 2496.06 | 0.42 | 508.69 | Null false wins (`T=100, B=150, reps=4`): Split-half `54% / 52% / 3% / 1%`, Best-of-1 `45% / 44% / 2% / 0%`, Best-of-4 `72% / 71% / 6% / 1%`, Best-of-8 `87% / 86% / 13% / 1%` (Naive / RRSI / CI-only / Dual-Gate; max Dual-Gate `1.0%`); paired sensitivity `paired_eval_power=97.0%`, `true_positive_power=78.0%`, `null_controls_hold_rate=81.0%`; unsafe high-scorer vetoed; hardened patch accepted |
+| `fintech_cluster_power_and_budget_planner` | 20 | 121.13 | 120.38 | 123.21 | 8.26 | 198.23 | 5-cluster halt; dual-gate necessity verified both ways (zero-tie `m=5` perm blocks boot & high-variance boot blocks perm); `operational_cap` reserve refusal & overrun lock enforced; 2/2 evolution rounds accepted (exact `m=8` $`p = 0.00391`$, MC `m=32` $`p = 0.00025`$) |
 
 ---
 

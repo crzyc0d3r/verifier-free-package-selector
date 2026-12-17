@@ -75,20 +75,37 @@ class JudgeSeat:
             raise ValueError("A seat cannot simultaneously be is_in_house and is_outside")
 
 
+def _validate_seat_id_iterable(
+    seat_ids: Iterable[str], name: str
+) -> set[str]:
+    if isinstance(seat_ids, (str, bytes)) or not isinstance(seat_ids, Iterable):
+        raise TypeError(f"{name} must be an iterable of seat ID strings, not {type(seat_ids).__name__}")
+    out: set[str] = set()
+    for sid in seat_ids:
+        if not isinstance(sid, str) or not sid.strip():
+            raise ValueError(f"{name} entries must be non-empty strings, got {sid!r}")
+        out.add(sid)
+    return out
+
+
 def validate_distinct_vendor_panel(
     seats: Sequence[JudgeSeat], *, min_seats: int = 3
 ) -> tuple[JudgeSeat, ...]:
     """Validate a jury panel has N >= min_seats distinct seats from distinct vendors."""
     if isinstance(min_seats, bool) or not isinstance(min_seats, int) or min_seats < 1:
         raise ValueError("min_seats must be a positive integer")
-    panel = tuple(s for s in seats if not s.is_outside)
+    if isinstance(seats, (str, bytes)) or not isinstance(seats, Iterable):
+        raise TypeError("seats must be a sequence of JudgeSeat instances")
+    all_seats = tuple(seats)
+    for seat in all_seats:
+        if not isinstance(seat, JudgeSeat):
+            raise TypeError("All panel entries must be JudgeSeat instances")
+    panel = tuple(s for s in all_seats if not s.is_outside)
     if len(panel) < min_seats:
         raise ValueError(f"Jury panel requires at least {min_seats} counted seats, got {len(panel)}")
     seen_ids: set[str] = set()
     vendors: set[str] = set()
     for seat in panel:
-        if not isinstance(seat, JudgeSeat):
-            raise TypeError("All panel entries must be JudgeSeat instances")
         if seat.seat_id in seen_ids:
             raise ValueError(f"Duplicate seat_id {seat.seat_id!r} in jury panel")
         seen_ids.add(seat.seat_id)
@@ -128,9 +145,14 @@ class RaisedIssue:
 
         if isinstance(self.run_ids, (str, bytes)) or not isinstance(self.run_ids, Iterable):
             raise TypeError("run_ids must be an iterable of run identifier strings")
-        runs_clean = frozenset(
-            r.strip() for r in self.run_ids if isinstance(r, str) and r.strip()
-        )
+        cleaned_runs: set[str] = set()
+        for r in self.run_ids:
+            if not isinstance(r, str):
+                raise TypeError(f"run_ids entries must be strings, got {type(r).__name__}")
+            if not r.strip():
+                raise ValueError("run_ids entries must be non-empty strings")
+            cleaned_runs.add(r.strip())
+        runs_clean = frozenset(cleaned_runs)
         if not runs_clean:
             raise ValueError("run_ids must contain at least one non-empty run ID")
         object.__setattr__(self, "run_ids", runs_clean)
@@ -168,7 +190,7 @@ class JudgeBallot:
         provided_keys = set(self.scores.keys())
         if provided_keys != expected_keys:
             missing = sorted(expected_keys - provided_keys)
-            extra = sorted(provided_keys - expected_keys)
+            extra = sorted(repr(k) for k in (provided_keys - expected_keys))
             raise ValueError(f"scores keys mismatch: missing={missing}, extra={extra}")
 
         validated_scores: dict[str, int] = {}
@@ -240,7 +262,11 @@ def aggregate_turn_ballots(
     """Compute r = (1/|J_t|) * sum_{j in J_t} (1/(2|K|)) * sum_{d in K} s_{j,d} and majority verdict."""
     if isinstance(min_quorum, bool) or not isinstance(min_quorum, int) or min_quorum < 1:
         raise ValueError("min_quorum must be a positive integer")
-    allowed = set(calibrated_seat_ids) if calibrated_seat_ids is not None else None
+    allowed = (
+        _validate_seat_id_iterable(calibrated_seat_ids, "calibrated_seat_ids")
+        if calibrated_seat_ids is not None
+        else None
+    )
 
     answering: list[JudgeBallot] = []
     seen_seats: set[str] = set()
@@ -306,10 +332,20 @@ def evaluate_turn_jury_with_retry(
     """Query jury seats with up to max_retries=1 retry per failing seat, then aggregate."""
     if isinstance(max_retries, bool) or not isinstance(max_retries, int) or max_retries < 0:
         raise ValueError("max_retries must be a non-negative integer")
-    allowed = set(calibrated_seat_ids) if calibrated_seat_ids is not None else None
+    if not callable(evaluator):
+        raise TypeError("evaluator must be callable")
+    if isinstance(seats, (str, bytes)) or not isinstance(seats, Iterable):
+        raise TypeError("seats must be a sequence of JudgeSeat instances")
+    allowed = (
+        _validate_seat_id_iterable(calibrated_seat_ids, "calibrated_seat_ids")
+        if calibrated_seat_ids is not None
+        else None
+    )
 
     collected: list[JudgeBallot | None] = []
     for seat in seats:
+        if not isinstance(seat, JudgeSeat):
+            raise TypeError("seats must contain JudgeSeat instances")
         if seat.is_outside:
             continue
         if allowed is not None and seat.seat_id not in allowed:
@@ -557,7 +593,15 @@ def calibrate_seat(
 
 def filter_calibrated_seat_ids(reports: Sequence[SeatCalibrationReport]) -> frozenset[str]:
     """Return frozenset of seat_ids passing all registered calibration floors."""
-    return frozenset(rep.seat_id for rep in reports if rep.is_calibrated)
+    if isinstance(reports, (str, bytes)) or not isinstance(reports, Iterable):
+        raise TypeError("reports must be a sequence of SeatCalibrationReport instances")
+    selected: list[str] = []
+    for rep in reports:
+        if not isinstance(rep, SeatCalibrationReport):
+            raise TypeError("reports must contain SeatCalibrationReport instances")
+        if rep.is_calibrated:
+            selected.append(rep.seat_id)
+    return frozenset(selected)
 
 
 @dataclass(frozen=True)
@@ -597,9 +641,27 @@ def promote_findings(
     """Promote issues meeting >= 2 calibrated counted seats OR outside high-severity + in-house confirmation."""
     if isinstance(min_seat_quorum, bool) or not isinstance(min_seat_quorum, int) or min_seat_quorum < 2:
         raise ValueError("min_seat_quorum must be an integer >= 2")
+    if isinstance(seats, (str, bytes)) or not isinstance(seats, Iterable):
+        raise TypeError("seats must be a sequence of JudgeSeat instances")
+    if isinstance(issues, (str, bytes)) or not isinstance(issues, Iterable):
+        raise TypeError("issues must be a sequence of RaisedIssue instances")
 
-    seat_by_id = {s.seat_id: s for s in seats}
-    calibrated = set(calibrated_seat_ids)
+    seat_by_id: dict[str, JudgeSeat] = {}
+    for s in seats:
+        if not isinstance(s, JudgeSeat):
+            raise TypeError("seats must contain JudgeSeat instances")
+        if s.seat_id in seat_by_id:
+            raise ValueError(f"Duplicate seat_id {s.seat_id!r} in seats")
+        seat_by_id[s.seat_id] = s
+
+    validated_issues: list[RaisedIssue] = []
+    for iss in issues:
+        if not isinstance(iss, RaisedIssue):
+            raise TypeError("issues must contain RaisedIssue instances")
+        validated_issues.append(iss)
+    issues = validated_issues
+
+    calibrated = _validate_seat_id_iterable(calibrated_seat_ids, "calibrated_seat_ids")
     calibrated_counted_ids = {
         sid for sid, seat in seat_by_id.items() if (sid in calibrated) and (not seat.is_outside)
     }
@@ -782,8 +844,16 @@ def evaluate_review_veto(
             raise TypeError("extra_issues must contain RaisedIssue instances")
         validated_extra.append(extra_iss)
 
-    seat_by_id = {s.seat_id: s for s in seats}
-    calibrated = set(calibrated_seat_ids)
+    if isinstance(seats, (str, bytes)) or not isinstance(seats, Iterable):
+        raise TypeError("seats must be a sequence of JudgeSeat instances")
+    seat_by_id: dict[str, JudgeSeat] = {}
+    for s in seats:
+        if not isinstance(s, JudgeSeat):
+            raise TypeError("seats must contain JudgeSeat instances")
+        if s.seat_id in seat_by_id:
+            raise ValueError(f"Duplicate seat_id {s.seat_id!r} in seats")
+        seat_by_id[s.seat_id] = s
+    calibrated = _validate_seat_id_iterable(calibrated_seat_ids, "calibrated_seat_ids")
 
     counted_votes: list[ReviewVote] = []
     seen_voters: set[str] = set()
